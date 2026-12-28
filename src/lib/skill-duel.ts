@@ -27,7 +27,7 @@ export const skillDuelAbi = parseAbi([
   "function claimCommitTimeout(uint256 matchId)",
   "function claimRevealTimeout(uint256 matchId)",
   "function withdraw()",
-  "function commitmentHash(uint8 move, bytes32 salt, address player) pure returns (bytes32)",
+  "function commitmentHash(uint256 matchId, uint8 move, bytes32 salt, address player) view returns (bytes32)",
   "function getMatch(uint256 matchId) view returns ((address playerA, address playerB, uint96 stake, uint64 joinDeadline, uint64 phaseDeadline, bytes32 commitA, bytes32 commitB, uint8 moveA, uint8 moveB, uint8 phase, address winner, bool draw))",
   "event MatchCreated(uint256 indexed matchId, address indexed playerA, uint256 stake, uint64 joinDeadline)",
   "event MatchJoined(uint256 indexed matchId, address indexed playerB, uint64 commitDeadline)",
@@ -112,8 +112,11 @@ export function makeSalt(): Hex {
   return `0x${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}` as Hex;
 }
 
-export function hashCommitment(move: MoveValue, salt: Hex, player: Address): Hex {
-  return keccak256(encodePacked(["uint8", "bytes32", "address"], [move, salt, player]));
+// Must mirror SkillDuel.commitmentHash: binds the commit to the contract, the match and the player.
+export function hashCommitment(contract: Address, matchId: bigint, move: MoveValue, salt: Hex, player: Address): Hex {
+  return keccak256(
+    encodePacked(["address", "uint256", "uint8", "bytes32", "address"], [contract, matchId, move, salt, player]),
+  );
 }
 
 export function secretKey(contract: Address, matchId: bigint, player: Address) {
