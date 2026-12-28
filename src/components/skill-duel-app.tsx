@@ -267,7 +267,7 @@ export function SkillDuelApp() {
   async function commitSelected() {
     if (!address || !activeMatchId) return;
     const salt = makeSalt();
-    const commitment = hashCommitment(selectedMove, salt, address);
+    const commitment = hashCommitment(contractAddress, activeMatchId, selectedMove, salt, address);
     saveSecret(contractAddress, activeMatchId, address, { move: selectedMove, salt });
     const hash = await runTx("Commit move", () =>
       writeContractAsync({

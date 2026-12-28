@@ -34,8 +34,8 @@ contract SkillDuelTest is Test {
         bytes32 saltA = keccak256("alice-salt");
         bytes32 saltB = keccak256("bob-salt");
 
-        bytes32 commitA = duel.commitmentHash(SkillDuel.Move.Paper, saltA, alice);
-        bytes32 commitB = duel.commitmentHash(SkillDuel.Move.Rock, saltB, bob);
+        bytes32 commitA = duel.commitmentHash(id, SkillDuel.Move.Paper, saltA, alice);
+        bytes32 commitB = duel.commitmentHash(id, SkillDuel.Move.Rock, saltB, bob);
         vm.prank(alice);
         duel.commitMove(id, commitA);
         vm.prank(bob);
@@ -61,8 +61,8 @@ contract SkillDuelTest is Test {
         bytes32 saltA = keccak256("a");
         bytes32 saltB = keccak256("b");
 
-        bytes32 commitA = duel.commitmentHash(SkillDuel.Move.Scissors, saltA, alice);
-        bytes32 commitB = duel.commitmentHash(SkillDuel.Move.Scissors, saltB, bob);
+        bytes32 commitA = duel.commitmentHash(id, SkillDuel.Move.Scissors, saltA, alice);
+        bytes32 commitB = duel.commitmentHash(id, SkillDuel.Move.Scissors, saltB, bob);
         vm.prank(alice);
         duel.commitMove(id, commitA);
         vm.prank(bob);
@@ -83,8 +83,8 @@ contract SkillDuelTest is Test {
         bytes32 saltA = keccak256("a");
         bytes32 saltB = keccak256("b");
 
-        bytes32 commitA = duel.commitmentHash(SkillDuel.Move.Rock, saltA, alice);
-        bytes32 commitB = duel.commitmentHash(SkillDuel.Move.Paper, saltB, bob);
+        bytes32 commitA = duel.commitmentHash(id, SkillDuel.Move.Rock, saltA, alice);
+        bytes32 commitB = duel.commitmentHash(id, SkillDuel.Move.Paper, saltB, bob);
         vm.prank(alice);
         duel.commitMove(id, commitA);
         vm.prank(bob);
@@ -111,7 +111,7 @@ contract SkillDuelTest is Test {
         uint256 id = _openAndJoin();
         bytes32 saltA = keccak256("a");
 
-        bytes32 commitA = duel.commitmentHash(SkillDuel.Move.Rock, saltA, alice);
+        bytes32 commitA = duel.commitmentHash(id, SkillDuel.Move.Rock, saltA, alice);
         vm.prank(alice);
         duel.commitMove(id, commitA);
 
@@ -129,8 +129,8 @@ contract SkillDuelTest is Test {
         bytes32 saltA = keccak256("a");
         bytes32 saltB = keccak256("b");
 
-        bytes32 commitA = duel.commitmentHash(SkillDuel.Move.Rock, saltA, alice);
-        bytes32 commitB = duel.commitmentHash(SkillDuel.Move.Paper, saltB, bob);
+        bytes32 commitA = duel.commitmentHash(id, SkillDuel.Move.Rock, saltA, alice);
+        bytes32 commitB = duel.commitmentHash(id, SkillDuel.Move.Paper, saltB, bob);
         vm.prank(alice);
         duel.commitMove(id, commitA);
         vm.prank(bob);
@@ -159,6 +159,44 @@ contract SkillDuelTest is Test {
         vm.prank(alice);
         vm.expectRevert(SkillDuel.InvalidStake.selector);
         duel.createMatch{value: 0.0001 ether}();
+    }
+
+    function testCommitFromOtherMatchCannotBeRevealed() public {
+        uint256 firstId = _openAndJoin();
+        bytes32 saltA = keccak256("replay-a");
+        bytes32 commitA1 = duel.commitmentHash(firstId, SkillDuel.Move.Rock, saltA, alice);
+        bytes32 commitB1 = duel.commitmentHash(firstId, SkillDuel.Move.Paper, keccak256("b1"), bob);
+        vm.prank(alice);
+        duel.commitMove(firstId, commitA1);
+        vm.prank(bob);
+        duel.commitMove(firstId, commitB1);
+
+        // Second match: alice replays the commitment she made in the first match.
+        uint256 secondId = _openAndJoin();
+        vm.prank(alice);
+        duel.commitMove(secondId, commitA1);
+        vm.prank(bob);
+        duel.commitMove(secondId, duel.commitmentHash(secondId, SkillDuel.Move.Scissors, keccak256("b2"), bob));
+
+        vm.prank(alice);
+        vm.expectRevert(SkillDuel.InvalidReveal.selector);
+        duel.revealMove(secondId, SkillDuel.Move.Rock, saltA);
+    }
+
+    function testSameMoveAndSaltAreUnlinkableAcrossMatches() public view {
+        bytes32 salt = keccak256("reused");
+        bytes32 inMatchOne = duel.commitmentHash(1, SkillDuel.Move.Rock, salt, alice);
+        bytes32 inMatchTwo = duel.commitmentHash(2, SkillDuel.Move.Rock, salt, alice);
+        assertTrue(inMatchOne != inMatchTwo);
+    }
+
+    function testCommitmentBoundToContract() public {
+        SkillDuel other = new SkillDuel();
+        bytes32 salt = keccak256("same");
+        assertTrue(
+            duel.commitmentHash(1, SkillDuel.Move.Rock, salt, alice)
+                != other.commitmentHash(1, SkillDuel.Move.Rock, salt, alice)
+        );
     }
 
     function _openAndJoin() internal returns (uint256 id) {

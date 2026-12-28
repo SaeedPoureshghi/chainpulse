@@ -147,7 +147,7 @@ contract SkillDuel {
         if (block.timestamp > duel.phaseDeadline) revert DeadlinePassed();
         if (move != Move.Rock && move != Move.Paper && move != Move.Scissors) revert InvalidMove();
 
-        bytes32 expected = commitmentHash(move, salt, msg.sender);
+        bytes32 expected = commitmentHash(matchId, move, salt, msg.sender);
 
         if (msg.sender == duel.playerA) {
             if (duel.moveA != Move.None) revert AlreadyRevealed();
@@ -243,8 +243,15 @@ contract SkillDuel {
         return _requireMatch(matchId);
     }
 
-    function commitmentHash(Move move, bytes32 salt, address player) public pure returns (bytes32) {
-        return keccak256(abi.encodePacked(uint8(move), salt, player));
+    /// @dev Binds the commitment to this contract, the match and the player, so a
+    ///      commit cannot be replayed into another match (or another deployment),
+    ///      and identical moves/salts in different matches produce unlinkable hashes.
+    function commitmentHash(uint256 matchId, Move move, bytes32 salt, address player)
+        public
+        view
+        returns (bytes32)
+    {
+        return keccak256(abi.encodePacked(address(this), matchId, uint8(move), salt, player));
     }
 
     function _settleRevealed(uint256 matchId, Match storage duel) private {
